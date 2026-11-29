@@ -25,6 +25,17 @@ Three architectural principles unlock Policy as Code for Enterprise IAM:
 2. **Separate Verification/Governance from Matrix Storage:** Keep the matrix as **structured data** (in the existing automated IAM tool, YAML/JSON, or CUE) and keep `.rego` strictly for **policy logic** — never store raw access rows as `.rego` code.
 3. **Use One Policy Engine Across Four Progressive Layers:** Combine **Schema validation**, **Static Content Analysis (heuristics & CIA-driven rules)**, **Dynamic SOLL Context Verification** (at request time), and **Periodic TSCM Sweeps** (ongoing SOLL hygiene & policy-compliance audits across all active matrices).
 
+### Why Policy as Code? Operational & Audit Value
+
+| Perspective | Manual IAM Matrix Reviews | Policy-as-Code Gate (OPA / Rego) |
+| :--- | :--- | :--- |
+| **Repeatable & Consistent** | Quality depends on *who* reviews the ticket (Monday morning vs. Friday afternoon). | Exact same rules applied identically to matrix #1 and matrix #5,000 — zero reviewer fatigue. |
+| **Traceable & Versioned** | Tribal knowledge lives in reviewers' heads, emails, or static wiki pages. | Every rule is versioned in Git with PR history, rationale, owner, and policy version tag. |
+| **Auditable & Reproducible** | Hard to prove *why* a matrix was approved 8 months ago once AD/CMDB changed. | Archive `(matrix, context_snapshot, policy_version, decision)` — auditors can replay `opa eval` months later and get the exact same result. |
+| **Speed & Velocity** | Matrix owners wait days/weeks in an IAM queue even for safe removals or typos. | Millisecond feedback at submission; safe removals auto-approve; human operators focus only on genuine risk & `WARN` edge cases. |
+| **Testable Policy Evolution** | Tightening a corporate IAM standard causes surprise rejections in production. | Unit-test policy changes (`opa test`) and dry-run against *all* existing matrices to measure impact **before** enforcement. |
+| **Scales Senior Expertise** | Senior IAM specialists become a bottleneck; vacation or attrition drops quality. | Senior IAM expertise is codified once and immediately scales across the entire department and new joiners. |
+
 ---
 
 ## 2. Positioning: Matrix Policy-as-Code vs. SOLL-IST Reconciliation
