@@ -1,0 +1,60 @@
+{
+  "before": {
+    "cia_rating": { "confidentiality": "medium", "integrity": "high", "availability": "medium" },
+    "entries": []
+  },
+  "after": {
+    "cia_rating": { "confidentiality": "medium", "integrity": "medium", "availability": "medium" },
+    "group_memberships": {
+      "grp-ops-nested-0": ["grp-ops-nested-1"],
+      "grp-ops-nested-1": ["grp-ops-nested-2"],
+      "grp-ops-nested-2": ["grp-ops-nested-3"],
+      "grp-ops-nested-3": ["grp-infra-ops"]
+    },
+    "entries": [
+      {
+        "id": "ACC-701",
+        "principal": "grp-infra-ops",
+        "principal_type": "pam_jit_group",
+        "target_resource": "prod-dc-01",
+        "target_tier": "tier-0",
+        "access_level": "ssh_sudo",
+        "max_session_hours": 4,
+        "business_owner": "core-infra-lead",
+        "review_date": "2027-05-01"
+      },
+      {
+        "id": "ACC-702",
+        "principal": "grp-infra-ops",
+        "principal_type": "pam_jit_group",
+        "target_resource": "prod-web-01",
+        "target_tier": "tier-1",
+        "access_level": "ssh_sudo",
+        "max_session_hours": 24,
+        "business_owner": "web-platform-lead",
+        "review_date": "2027-05-01"
+      },
+      {
+        "id": "ACC-703",
+        "principal": "grp-infra-ops",
+        "principal_type": "pam_jit_group",
+        "target_resource": "prod-web-01",
+        "target_tier": "tier-1",
+        "access_level": "read",
+        "business_owner": "web-platform-lead",
+        "review_date": "2027-05-01"
+      },
+      {
+        "id": "ACC-704",
+        "principal": "vendor-db-support",
+        "principal_type": "pam_jit_group",
+        "target_resource": "prod-db-02",
+        "target_tier": "tier-1",
+        "access_level": "rdp_admin",
+        "max_session_hours": 4,
+        "business_owner": "vendor-db-support",
+        "review_date": "2027-05-01"
+      }
+    ]
+  }
+}

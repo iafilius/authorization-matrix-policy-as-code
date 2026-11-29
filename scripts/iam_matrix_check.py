@@ -126,10 +126,11 @@ def enrich_payload(
     payload: dict[str, Any],
     ad_path: Path | None,
     cmdb_path: Path | None,
+    hr_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Attach external AD/CMDB context snapshot (without mutating the input dict)."""
+    """Attach external AD/CMDB/HR context snapshot (without mutating the input dict)."""
     enriched = json.loads(json.dumps(payload))
-    if not ad_path and not cmdb_path:
+    if not ad_path and not cmdb_path and not hr_path:
         return enriched
 
     context = dict(enriched.get("context", {}))
@@ -138,6 +139,8 @@ def enrich_payload(
         context["accounts"] = load_json(ad_path)
     if cmdb_path:
         context["machines"] = load_json(cmdb_path)
+    if hr_path:
+        context["owners"] = load_json(hr_path)
     enriched["context"] = context
     return enriched
 
@@ -260,6 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--matrix", required=True, type=Path, help="Path to matrix or before/after diff JSON")
     parser.add_argument("--ad", type=Path, help="Optional AD/Entra accounts JSON export for Layer 2 enrichment")
     parser.add_argument("--cmdb", type=Path, help="Optional CMDB machines JSON export for Layer 2 enrichment")
+    parser.add_argument("--hr", type=Path, help="Optional HR business_owner status JSON export for Layer 2 enrichment")
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA, help=f"Layer 0 schema JSON (default: {DEFAULT_SCHEMA.name})")
     parser.add_argument("--policies", type=Path, default=DEFAULT_POLICIES, help="OPA policies directory (default: policies/)")
     parser.add_argument("--save-snapshot", type=Path, help="Optional path to save the immutable enriched JSON snapshot")
@@ -287,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        enriched = enrich_payload(payload, args.ad, args.cmdb)
+        enriched = enrich_payload(payload, args.ad, args.cmdb, args.hr)
         if args.save_snapshot:
             args.save_snapshot.parent.mkdir(parents=True, exist_ok=True)
             args.save_snapshot.write_text(json.dumps(enriched, indent=2) + "\n", encoding="utf-8")
@@ -300,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:
-        print(render_text_report(args.matrix, result, use_color, bool(args.ad or args.cmdb)))
+        print(render_text_report(args.matrix, result, use_color, bool(args.ad or args.cmdb or args.hr)))
 
     if result["approval"]["status"] == "blocked":
         return 1

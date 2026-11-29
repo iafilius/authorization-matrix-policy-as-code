@@ -19,12 +19,38 @@ removed contains entry if {
 
 violations := guardrails.deny
 
-warnings := guardrails.warn
+cia_rank := {
+	"low": 1,
+	"medium": 2,
+	"high": 3,
+}
+
+# Diff-level bypass heuristic: silent CIA downgrade paired with new/modified entries
+diff_warnings contains msg if {
+	count(added_or_changed) > 0
+	before_cia := object.get(object.get(input, "before", {}), "cia_rating", {})
+	after_cia := object.get(object.get(input, "after", {}), "cia_rating", {})
+	some dim in {"confidentiality", "integrity", "availability"}
+	before_val := before_cia[dim]
+	after_val := after_cia[dim]
+	cia_rank[after_val] < cia_rank[before_val]
+	msg := sprintf("Bypass warning: CIA rating '%s' downgraded from '%s' to '%s' in the same change adding/modifying entries", [
+		dim,
+		before_val,
+		after_val,
+	])
+}
+
+warnings := guardrails.warn | diff_warnings
 
 has_high_cia if {
 	cia := object.get(object.get(input, "after", {}), "cia_rating", {})
 	some _, rating in cia
 	rating == "high"
+}
+
+requires_security_review if {
+	count(diff_warnings) > 0
 }
 
 requires_security_review if {

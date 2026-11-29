@@ -106,3 +106,16 @@ test_heuristic_warning_prevents_auto_approve if {
 	d.required_approvers == ["system_owner"]
 	d.summary.warning_count == 1
 }
+
+test_silent_cia_downgrade_warns_and_escalates_to_iam_security if {
+	diff := {
+		"before": {"cia_rating": {"confidentiality": "low", "integrity": "high", "availability": "low"}, "entries": []},
+		"after": {"cia_rating": {"confidentiality": "low", "integrity": "medium", "availability": "low"}, "entries": [nonprod_entry]},
+	}
+	d := approval.decision with input as diff
+	d.status == "approval_required"
+	d.auto_approve == false
+	d.required_approvers == ["iam_security", "system_owner"]
+	some w in d.warnings
+	contains(w, "Bypass warning: CIA rating 'integrity' downgraded")
+}

@@ -182,11 +182,13 @@ Most manual IAM matrix reviews rely on experienced engineers spotting patterns t
 | **Blast Radius** | **> 10 target machines/resources** per role or matrix | A single role granting access to 25 servers across a subnet | Over-scoped blast radius; role should likely be split by subsystem or tier. |
 | **Blast Radius** | **Cross-environment principal** (same account/NPA in `non-prod` and `prod`) | `svc-etl-01` granted access to both `dev-db-01` and `prod-db-01` | Lateral-movement risk: a compromised dev host/credential can pivot straight to prod. |
 | **Blast Radius** | **Cross-tier group** (same AD/Entra group in `tier-0` and `tier-1`/`non-prod`) | `grp-infra-ops` mapped to both domain controllers and dev app servers | Breaks the Enterprise Access / Tiering Model; exposes Tier-0 credentials to lower-trust hosts. |
+| **Directory Hygiene** | **Deep group nesting** (> 3 hops in `group_memberships`) | `grp-l0 -> grp-l1 -> grp-l2 -> grp-l3 -> grp-l4` | Hides shadow admins, breaks access reviews, and causes Kerberos/Entra token bloat. |
 | **Least Privilege** | **High admin-to-read ratio** (> 50% of entries are `ssh_sudo` / `rdp_admin`) | 8 out of 10 entries in a new app matrix request full admin | Classic "everyone got admin by default" smell instead of read-only + JIT elevation. |
 | **Least Privilege** | **Overlapping / redundant grants** (same principal has both `read` and `ssh_sudo` on the same target) | Two rows for `grp-app-ops` on `prod-web-01` with different levels | Causes hidden privilege persistence: removing one row later leaves the other intact. |
 | **Identity Hygiene** | **Named individual accounts** instead of AD/Entra RBAC groups | `j.smith` listed directly instead of `grp-payments-ops` | Breaks Joiner/Mover/Leaver (JML) automation and leaves orphaned access after role changes. |
 | **Identity Hygiene** | **Generic / shared account patterns** (`shared-*`, `team-*`, `admin*`, `svc-generic`) | `team-dba-admin` assigned to interactive RDP | Destroys individual accountability and audit non-repudiation. |
-| **Identity Hygiene** | **External / vendor accounts on High-CIA or prod** (`ext-*`, `vendor-*`, `contractor-*`) | Third-party support account requesting access to a `C=high` database | Requires explicit vendor-risk sign-off, PAM session recording, and shorter expiry. |
+| **Identity Hygiene** | **External / vendor accounts on High-CIA or prod** (`ext-*`, `vendor-*`, `contractor-*`, `3p-*`) | Third-party support account requesting access to a `C=high` database | Requires explicit vendor-risk sign-off, PAM session recording, and shorter expiry. |
+| **Accountability** | **Self-certification smell** (`principal == business_owner` on privileged access) | `vendor-db-support` listed as its own `business_owner` on `rdp_admin` | Defeats independent access recertification and 4-eyes accountability. |
 | **Accountability** | **Fragmented ownership** (> 2 distinct `business_owner` teams in one matrix) | Entries owned by 4 different teams inside a single matrix | Blurred accountability during audits and recertification ("if everyone owns it, nobody owns it"). |
 | **Lifecycle** | **Overly distant `review_date`** (> 12 months standard, > 6 months for High CIA / Tier-0) | `review_date` set 3 years out | Quietly bypasses periodic access recertification cycles. |
 | **Lifecycle** | **Standing-privilege creep** (`max_session_hours > 8` or missing session cap on privileged roles) | PAM/JIT group configured with 24-hour or unlimited sessions | Turns intended Just-In-Time access into de-facto standing privilege. |
@@ -215,8 +217,9 @@ Although OPA provides an `http.send` built-in, calling live AD, PAM, or CMDB API
 
 Running Layer 2 + Layer 3 on a daily, weekly, or monthly schedule turns OPA into a **Technical Security Compliance Monitoring (TSCM)** audit over all approved `SOLL` matrices:
 
-- **NPA Lifecycle Hygiene:** Detect non-personal accounts referenced in `SOLL` that are disabled, missing, unused for >90 days (dormant cleanup candidates), or overdue for password/secret rotation.
+- **NPA Lifecycle & PAM Vaulting Hygiene:** Detect non-personal accounts referenced in `SOLL` that are disabled, missing, unused for >90 days (dormant cleanup candidates), overdue for password/secret rotation, or **not vaulted in PAM (`vaulted_in_pam: false`)** on production tiers.
 - **CMDB Asset & CIA Metadata Check:** Flag matrix entries pointing to decommissioned or unknown machines, or where the matrix claims `CIA = low` while the CMDB classifies the asset as `high`.
+- **HR Ownership Drift:** Detect entries whose `business_owner` has left the company or transferred departments (`status: terminated | transferred`), preventing orphaned recertification queues.
 - **Policy-Evolution Impact Analysis:** Whenever Security adds a new Rego rule (e.g., *"no standing RDP on `A=high` servers"*), a single TSCM sweep immediately reveals every existing `SOLL` matrix that is now out of compliance — grouped by `business_owner` for automated remediation tickets. *(Live entitlement drift on servers remains handled downstream by SOLL-IST reconciliation.)*
 
 ---
@@ -394,22 +397,23 @@ tscm_findings contains finding if {
 All four upstream layers are implemented as a runnable, zero-dependency Proof of Concept in this repository so they can be demonstrated live in under two minutes:
 
 - **Layer 0 Schema:** [schemas/matrix.schema.json](schemas/matrix.schema.json)
-- **Layer 1–3 Policies & 20 Unit Tests:** [policies/guardrails.rego](policies/guardrails.rego), [policies/approval.rego](policies/approval.rego), [policies/context_tscm.rego](policies/context_tscm.rego) (+ `*_test.rego`)
-- **Executable 4-Layer CLI & 6 Automated Tests:** [scripts/iam_matrix_check.py](scripts/iam_matrix_check.py) (stdlib-only Python 3, CI exit codes `0`/`1`/`2`, `--save-snapshot` audit replay)
-- **Demo Fixtures & Mock AD/CMDB Sources:** [examples/README.md](examples/README.md), [examples/data/](examples/data/), and [examples/mock_sources/](examples/mock_sources/)
+- **Layer 1–3 Policies & 23 Unit Tests:** [policies/guardrails.rego](policies/guardrails.rego), [policies/approval.rego](policies/approval.rego), [policies/context_tscm.rego](policies/context_tscm.rego) (+ `*_test.rego`)
+- **Executable 4-Layer CLI & 7 Automated Tests:** [scripts/iam_matrix_check.py](scripts/iam_matrix_check.py) (stdlib-only Python 3, CI exit codes `0`/`1`/`2`, `--save-snapshot` audit replay)
+- **Demo Fixtures & Mock AD/CMDB/HR Sources:** [examples/README.md](examples/README.md), [examples/data/](examples/data/) (including `diff_specialist_smells.json`), and [examples/mock_sources/](examples/mock_sources/)
 
 ```bash
-# Run the complete 4-layer live demo (Tier-0/CIA, heuristics WARN, DENY/SoD, AD+CMDB TSCM)
+# Run the complete 4-layer live demo (Tier-0/CIA, heuristics, specialist smells, DENY/SoD, AD+CMDB+HR TSCM)
 make run-demo
 
-# Run all automated tests (lint + 20 OPA Rego unit tests + 6 CLI pipeline tests)
+# Run all automated tests (lint + 23 OPA Rego unit tests + 7 CLI pipeline tests)
 make lint && make test && make test-cli
 
-# Run the CLI directly with external AD & CMDB enrichment and save an audit snapshot
+# Run the CLI directly with external AD, CMDB & HR enrichment and save an audit snapshot
 python3 scripts/iam_matrix_check.py \
   --matrix examples/data/tscm_sweep_enriched.json \
   --ad examples/mock_sources/ad_accounts.json \
   --cmdb examples/mock_sources/cmdb_machines.json \
+  --hr examples/mock_sources/hr_owners.json \
   --save-snapshot /tmp/audit_snapshot.json
 ```
 

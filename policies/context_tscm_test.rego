@@ -89,3 +89,28 @@ test_password_rotation_dormant_decommissioned_and_cia_drift if {
 	s.medium == 1
 	s.total == 4
 }
+
+test_unvaulted_prod_npa_and_departed_owner_emit_high_findings if {
+	payload := {
+		"after": {"entries": [{
+			"id": "ACC-11",
+			"principal": "svc-unvaulted-01",
+			"principal_type": "service_account",
+			"target_resource": "prod-app-01",
+			"target_tier": "tier-1",
+			"access_level": "read",
+			"business_owner": "former-lead",
+			"review_date": "2027-05-01",
+		}]},
+		"context": {
+			"evaluated_at": "2026-11-29T18:00:00Z",
+			"accounts": {"svc-unvaulted-01": {"status": "active", "password_age_days": 30, "days_since_last_use": 2, "vaulted_in_pam": false}},
+			"machines": {"prod-app-01": {"status": "active", "cia_rating": {"confidentiality": "low", "integrity": "low", "availability": "low"}}},
+			"owners": {"former-lead": {"status": "terminated"}},
+		},
+	}
+	res := tscm.findings with input as payload
+	rules := {f.rule | some f in res}
+	"npa_not_vaulted_in_pam" in rules
+	"business_owner_departed" in rules
+}

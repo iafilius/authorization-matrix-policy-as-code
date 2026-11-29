@@ -1,0 +1,10 @@
+{
+  "payments-platform-lead": {
+    "status": "transferred",
+    "department": "retail-banking"
+  },
+  "orders-platform-lead": {
+    "status": "active",
+    "department": "commerce"
+  }
+}

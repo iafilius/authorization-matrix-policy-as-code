@@ -169,6 +169,48 @@ findings contains finding if {
 	}
 }
 
+# 7. Unvaulted production NPA (service_account in tier-0/tier-1 with vaulted_in_pam == false)
+findings contains finding if {
+	has_context
+	accounts := object.get(input.context, "accounts", {})
+	some entry in target_matrix.entries
+	entry.principal_type == "service_account"
+	entry.target_tier in {"tier-0", "tier-1"}
+	acct := accounts[entry.principal]
+	acct.status == "active"
+	acct.vaulted_in_pam == false
+	finding := {
+		"severity": "high",
+		"rule": "npa_not_vaulted_in_pam",
+		"entry_id": entry.id,
+		"business_owner": object.get(entry, "business_owner", "unassigned"),
+		"message": sprintf("Production service account '%s' (%s) is not vaulted in PAM", [
+			entry.principal,
+			entry.target_tier,
+		]),
+	}
+}
+
+# 8. Departed or transferred business_owner in HR context
+findings contains finding if {
+	has_context
+	owners := object.get(input.context, "owners", {})
+	some entry in target_matrix.entries
+	owner_name := object.get(entry, "business_owner", "")
+	owner := owners[owner_name]
+	owner.status in {"terminated", "transferred"}
+	finding := {
+		"severity": "high",
+		"rule": "business_owner_departed",
+		"entry_id": entry.id,
+		"business_owner": owner_name,
+		"message": sprintf("Business owner '%s' has HR status '%s'; reassign ownership and recertify", [
+			owner_name,
+			owner.status,
+		]),
+	}
+}
+
 blocking_findings contains f if {
 	some f in findings
 	f.severity in {"critical", "high"}

@@ -221,3 +221,77 @@ test_diff_input_shape_evaluates_after_matrix if {
 	}
 	count(guardrails.deny) == 0 with input as diff_input
 }
+
+test_specialist_heuristics_cross_tier_nesting_overlap_vendor_self_owner_fake_jit if {
+	matrix := {
+		"group_memberships": {
+			"grp-l0": ["grp-l1"],
+			"grp-l1": ["grp-l2"],
+			"grp-l2": ["grp-l3"],
+			"grp-l3": ["grp-l4"],
+		},
+		"entries": [
+			{
+				"id": "ACC-S1",
+				"principal": "grp-infra-ops",
+				"principal_type": "pam_jit_group",
+				"target_resource": "prod-dc-01",
+				"target_tier": "tier-0",
+				"access_level": "ssh_sudo",
+				"max_session_hours": 4,
+				"business_owner": "owner-a",
+				"review_date": "2027-05-01",
+			},
+			{
+				"id": "ACC-S2",
+				"principal": "grp-infra-ops",
+				"principal_type": "pam_jit_group",
+				"target_resource": "prod-web-01",
+				"target_tier": "tier-1",
+				"access_level": "ssh_sudo",
+				"max_session_hours": 24,
+				"business_owner": "owner-b",
+				"review_date": "2027-05-01",
+			},
+			{
+				"id": "ACC-S3",
+				"principal": "grp-infra-ops",
+				"principal_type": "pam_jit_group",
+				"target_resource": "prod-web-01",
+				"target_tier": "tier-1",
+				"access_level": "read",
+				"business_owner": "owner-b",
+				"review_date": "2027-05-01",
+			},
+			{
+				"id": "ACC-S4",
+				"principal": "vendor-db-support",
+				"principal_type": "pam_jit_group",
+				"target_resource": "prod-db-02",
+				"target_tier": "tier-1",
+				"access_level": "rdp_admin",
+				"max_session_hours": 4,
+				"business_owner": "vendor-db-support",
+				"review_date": "2027-05-01",
+			},
+		],
+	}
+	count(guardrails.deny) == 0 with input as matrix
+	warnings := guardrails.warn with input as matrix
+	some w1 in warnings
+	contains(w1, "Tiering Model")
+	some w2 in warnings
+	contains(w2, "deep group nesting")
+	some w3 in warnings
+	contains(w3, "overlapping grants")
+	some w4 in warnings
+	contains(w4, "high admin ratio")
+	some w5 in warnings
+	contains(w5, "external/vendor")
+	some w6 in warnings
+	contains(w6, "self-certification")
+	some w7 in warnings
+	contains(w7, "fragmented ownership")
+	some w8 in warnings
+	contains(w8, "standing-privilege creep")
+}

@@ -30,10 +30,12 @@ demo: ## Evaluate all 6 example JSON fixtures with raw opa eval
 run-demo: ## Run the 4-layer executable CLI demo across key scenarios
 	@python3 scripts/iam_matrix_check.py --matrix examples/data/diff_valid_tier0_high_cia.json
 	@python3 scripts/iam_matrix_check.py --matrix examples/data/diff_heuristics_warn.json
+	@python3 scripts/iam_matrix_check.py --matrix examples/data/diff_specialist_smells.json
 	@python3 scripts/iam_matrix_check.py --matrix examples/data/diff_violations.json || true
 	@python3 scripts/iam_matrix_check.py --matrix examples/data/tscm_sweep_enriched.json \
 		--ad examples/mock_sources/ad_accounts.json \
-		--cmdb examples/mock_sources/cmdb_machines.json
+		--cmdb examples/mock_sources/cmdb_machines.json \
+		--hr examples/mock_sources/hr_owners.json
 
 pdf: ## Build executive A4 PDF from Markdown via pandoc + weasyprint
 	pandoc $(PDF_SRC) \

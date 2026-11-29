@@ -82,6 +82,8 @@ class TestIamMatrixCheckCLI(unittest.TestCase):
                 str(MOCK_DIR / "ad_accounts.json"),
                 "--cmdb",
                 str(MOCK_DIR / "cmdb_machines.json"),
+                "--hr",
+                str(MOCK_DIR / "hr_owners.json"),
                 "--save-snapshot",
                 str(snapshot_path),
                 "--strict-tscm",
@@ -91,12 +93,23 @@ class TestIamMatrixCheckCLI(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             self.assertIn("TSCM Findings", proc.stdout)
             self.assertIn("cia_classification_drift", proc.stdout)
+            self.assertIn("npa_not_vaulted_in_pam", proc.stdout)
+            self.assertIn("business_owner_departed", proc.stdout)
             self.assertTrue(snapshot_path.exists())
             saved = json.loads(snapshot_path.read_text(encoding="utf-8"))
             self.assertIn("context", saved)
             self.assertIn("evaluated_at", saved["context"])
             self.assertIn("svc-pay-batch", saved["context"]["accounts"])
             self.assertIn("prod-legacy-09", saved["context"]["machines"])
+            self.assertIn("payments-platform-lead", saved["context"]["owners"])
+
+    def test_specialist_smells_fixture_emits_warnings_and_escalates_to_iam_security(self) -> None:
+        proc = run_cli("--matrix", str(DATA_DIR / "diff_specialist_smells.json"), "--format", "json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        parsed = json.loads(proc.stdout)
+        self.assertEqual(parsed["approval"]["status"], "approval_required")
+        self.assertIn("iam_security", parsed["approval"]["required_approvers"])
+        self.assertGreaterEqual(parsed["approval"]["summary"]["warning_count"], 8)
 
 
 if __name__ == "__main__":
