@@ -2,28 +2,28 @@
 
 ![Enterprise IAM Policy-as-Code Vision](docs/images/hero-iam-policy-as-code.jpg)
 
-**Scope:** Research and architectural blueprint for using Policy as Code (PaC) — specifically **Open Policy Agent (OPA / Rego)** — to **auto-verify, enrich, continuously audit (TSCM), approve, and store** enterprise IAM authorization matrices governing access from accounts/identities to machines, servers, and infrastructure resources.
+**Scope:** Engineering blueprint for using Policy as Code (PaC) — specifically **Open Policy Agent (OPA / Rego)** — to **auto-verify, enrich, continuously audit (TSCM), and route approvals** for enterprise IAM authorization matrices governing access from accounts/identities to machines, servers, and infrastructure resources.
+
+> **How to read this document:** **Part I (Sections 1–4)** is a 2-minute executive overview covering *what OPA is*, *how it sits upstream of SOLL-IST*, and *what it catches in practice*. **Part II (Sections 5–11)** provides the technical deep-dive, tool comparisons, reference architectures, and a runnable local Proof of Concept.
 
 ---
 
+# Part I: Executive Overview (Sections 1–4)
+
 ## 1. Executive Summary
 
-Moving an authorization matrix out of Excel spreadsheets into an automated workflow solves *data entry and provisioning*, but it does not automatically solve **governance, content quality, policy compliance, or ongoing SOLL hygiene**. When an entire IAM department reviews authorization matrices manually, institutional knowledge ("more than 10 NPAs in one matrix looks wrong", "High [CIA-rating](#11-key-terms--public-references) (Confidentiality, Integrity, Availability) systems need PAM/JIT and 4-eyes") stays trapped in reviewers' heads.
+Automating an authorization matrix into an automated workflow solves *data entry and provisioning*, but it does not automatically solve **governance, content quality, policy compliance, or ongoing SOLL hygiene**. When an entire IAM department reviews authorization matrices manually, institutional knowledge ("more than 10 NPAs in one matrix looks wrong", "High [CIA-rating](#11-key-terms--public-references) (Confidentiality, Integrity, Availability) systems need PAM/JIT and 4-eyes") stays trapped in reviewers' heads.
+
+> **What is OPA (in 30 Seconds)?**
+> - **Not a new IAM/IGA platform:** [Open Policy Agent (OPA)](https://www.openpolicyagent.org/) is a lightweight, CNCF-graduated open-source rule engine (a single stateless binary or library — no database, no vendor lock-in).
+> - **Simple JSON-in -> JSON-out:** You feed it a matrix snapshot or change diff as JSON; it evaluates your organization's written IAM rules (expressed in **Rego**) in milliseconds and returns structured `deny`, `warn`, `required_approvers`, or `tscm_findings` JSON.
+> - **Non-invasive:** It plugs cleanly *on top of* an existing automated IAM workflow without replacing it.
 
 Three architectural principles unlock Policy as Code for Enterprise IAM:
 
 1. **Position Policy as Code Upstream of SOLL-IST (`Policy -> SOLL -> IST`):** SOLL-IST reconciliation proves that live systems (`IST`) match the approved matrix (`SOLL`), but it cannot tell whether `SOLL` itself is safe. OPA sits **upstream** to verify `SOLL` against security and IAM policies before approval and provisioning.
-2. **Separate Verification/Governance from Matrix Storage:** Keep the matrix as **structured data** (in your existing automated IAM tool, YAML/JSON, or CUE) and keep `.rego` strictly for **policy logic** — never store raw access rows as `.rego` code.
+2. **Separate Verification/Governance from Matrix Storage:** Keep the matrix as **structured data** (in the existing automated IAM tool, YAML/JSON, or CUE) and keep `.rego` strictly for **policy logic** — never store raw access rows as `.rego` code.
 3. **Use One Policy Engine Across Four Progressive Layers:** Combine **Schema validation**, **Static Content Analysis (heuristics & CIA-driven rules)**, **Dynamic SOLL Context Verification** (at request time), and **Periodic TSCM Sweeps** (ongoing SOLL hygiene & policy-compliance audits across all active matrices).
-
-### Key Recommendations
-
-| Question | Recommendation |
-| :--- | :--- |
-| **Should we use OPA (Rego) to review & auto-verify matrices?** | **Yes — strongest fit.** OPA evaluates JSON/YAML from any source, encodes IAM heuristics (`>10 NPAs`, `>10 resources`), enforces CIA-rating policies and transitive SoD, and drives risk-based approval routing. |
-| **Should we store the authorization matrix *itself* in Rego?** | **No.** Mixing hundreds of account-to-machine rows into `.rego` code hurts readability for IAM admins and auditors, creates noisy diffs, and complicates downstream provisioning. |
-| **Should OPA call AD/CMDB APIs directly (`http.send`) for dynamic checks?** | **No — enrich *before* OPA.** A small enrichment script fetches AD/Entra, PAM, CMDB, and HR data in bulk into an immutable `context_snapshot.json`. OPA stays fast, stateless, easy to unit-test, and 100% reproducible for audits. |
-| **What is the lowest-friction path to start?** | Keep your company's newly automated matrix system as the store and plug **OPA in as a shadow-mode gate & periodic TSCM scanner** over exported JSON snapshots/diffs. |
 
 ---
 
@@ -79,6 +79,15 @@ flowchart LR
 | **Blind Spot Without the Other** | Does not inspect `/etc/sudoers` or live ACLs for out-of-band tampering | Marks a dangerous matrix as "100% compliant" whenever `IST == SOLL` |
 
 > **Complementary Closed Loop (`Policy -> SOLL -> IST`):** Static guardrails, heuristics, CIA rules, and approval routing have **zero overlap** with SOLL-IST. Context-enriched TSCM checks (Layers 2–3) complement SOLL-IST by validating the *metadata and lifecycle health of `SOLL`* (CMDB server status, NPA password rotation, dormancy, CIA drift) while SOLL-IST validates *entitlement parity on target systems*. Together, **`Policy -> Valid SOLL -> Matching IST`** delivers end-to-end provable compliance.
+
+### Key Design Decisions (At a Glance)
+
+| Question | Recommendation |
+| :--- | :--- |
+| **Should we use OPA (Rego) to review & auto-verify matrices?** | **Yes — strongest fit.** OPA evaluates JSON/YAML from any source, encodes IAM heuristics (`>10 NPAs`, `>10 resources`), enforces CIA-rating policies and transitive SoD, and drives risk-based approval routing. |
+| **Should we store the authorization matrix *itself* in Rego?** | **No.** Mixing hundreds of account-to-machine rows into `.rego` code hurts readability for IAM admins and auditors, creates noisy diffs, and complicates downstream provisioning. |
+| **Should OPA call AD/CMDB APIs directly (`http.send`) for dynamic checks?** | **No — enrich *before* OPA.** A small enrichment script fetches AD/Entra, PAM, CMDB, and HR data in bulk into an immutable `context_snapshot.json`. OPA stays fast, stateless, easy to unit-test, and 100% reproducible for audits. |
+| **What is the lowest-friction path to start?** | Keep the existing automated matrix system as the source of truth and plug **OPA in as a shadow-mode gate & periodic TSCM scanner** over exported JSON snapshots/diffs. |
 
 ---
 
@@ -189,6 +198,8 @@ Most manual IAM matrix reviews rely on experienced engineers spotting patterns t
 
 ---
 
+# Part II: Architecture Deep-Dive & Runnable PoC (Sections 5–11)
+
 ## 5. Dynamic Context Enrichment: Why Enrich *Before* OPA (Not `http.send`)
 
 Although OPA provides an `http.send` built-in, calling live AD, PAM, or CMDB APIs directly from inside `.rego` policies is an anti-pattern at enterprise scale:
@@ -225,11 +236,11 @@ Running Layer 2 + Layer 3 on a daily, weekly, or monthly schedule turns OPA into
 
 | Storage Option | Best Fit When... | Pros | Cons |
 | :--- | :--- | :--- | :--- |
-| **Existing Automated IAM Tool + OPA Gate** | Your company already invested in an automated IAM/IGA/ITSM workflow and the real gap is automated review & TSCM. | Lowest organizational friction; no migration; immediate governance value. | Relies on the existing tool's JSON export/API/webhook support. |
-| **YAML / JSON + JSON Schema in Git (+ OPA)** | You want GitOps (PR workflow, Git blame, versioned history) with minimal tooling complexity. | Team only learns Rego; very readable; easy to render to HTML/CSV for auditors. | Can accumulate boilerplate at very large scale without generators. |
-| **CUE in Git (+ OPA)** | You want GitOps at scale with strict typing, modular team files, and compile-time validation. | Eliminates boilerplate; catches structural errors before OPA runs; exports cleanly to JSON. | Team learns both CUE and Rego. |
+| **Existing Automated IAM Tool + OPA Gate** | An existing automated IAM/IGA/ITSM workflow is already in place and the real gap is automated review & TSCM. | Lowest organizational friction; no migration; immediate governance value. | Relies on the existing tool's JSON export/API/webhook support. |
+| **YAML / JSON + JSON Schema in Git (+ OPA)** | GitOps (PR workflow, Git blame, versioned history) is desired with minimal tooling complexity. | Team only learns Rego; very readable; easy to render to HTML/CSV for auditors. | Can accumulate boilerplate at very large scale without generators. |
+| **CUE in Git (+ OPA)** | GitOps at scale is needed with strict typing, modular team files, and compile-time validation. | Eliminates boilerplate; catches structural errors before OPA runs; exports cleanly to JSON. | Team learns both CUE and Rego. |
 
-> **Note on Application-Runtime AuthZ Tools (OpenFGA, SpiceDB, Cerbos, Oso):** These tools excel at *in-app* microservice/document-sharing authorization, not enterprise infrastructure IAM matrices. Unless you are building a custom application needing runtime API authorization, **Data + Enrichment + OPA** is simpler and better aligned.
+> **Note on Application-Runtime AuthZ Tools (OpenFGA, SpiceDB, Cerbos, Oso):** These tools excel at *in-app* microservice/document-sharing authorization, not enterprise infrastructure IAM matrices. Unless building a custom application needing runtime API authorization, **Data + Enrichment + OPA** is simpler and better aligned.
 
 ---
 
@@ -420,4 +431,4 @@ python3 scripts/iam_matrix_check.py \
 
 ---
 
-*Author: **Arjan Filius** | Date: **28 November 2026***
+*Author: **Arjan Filius** | Date: **29 November 2026***
