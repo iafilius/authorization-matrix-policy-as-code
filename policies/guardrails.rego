@@ -377,3 +377,64 @@ fake_jit_session(hours) if {
 fake_jit_session(hours) if {
 	hours > 8
 }
+
+# 7m. Specialist Heuristic (WARN): Named individual account instead of RBAC group
+rbac_group_prefix(name) if {
+	startswith(name, "grp-")
+}
+
+rbac_group_prefix(name) if {
+	startswith(name, "role-")
+}
+
+warn contains msg if {
+	some entry in target_matrix.entries
+	entry.principal_type == "human_standard"
+	lower_name := lower(entry.principal)
+	not rbac_group_prefix(lower_name)
+	not generic_prefix(lower_name)
+	msg := sprintf("Entry %s: named individual account '%s' used instead of an AD/Entra RBAC group (grp-*/role-*)", [
+		entry.id,
+		entry.principal,
+	])
+}
+
+# 7n. Specialist Heuristic (WARN): Overly distant review_date (>180d Tier-0/High-CIA, >365d standard)
+ns_per_day := 86400000000000
+
+reference_time_ns := time.parse_rfc3339_ns(input.context.evaluated_at) if {
+	input.context.evaluated_at
+} else := time.now_ns()
+
+max_review_horizon_days(entry) := 180 if {
+	entry.target_tier == "tier-0"
+} else := 180 if {
+	matrix_is_high_cia
+} else := 365
+
+warn contains msg if {
+	some entry in target_matrix.entries
+	date_str := trim_space(object.get(entry, "review_date", ""))
+	date_str != ""
+	review_ns := time.parse_rfc3339_ns(sprintf("%sT00:00:00Z", [date_str]))
+	horizon_days := (review_ns - reference_time_ns) / ns_per_day
+	limit := max_review_horizon_days(entry)
+	horizon_days > limit
+	msg := sprintf("Entry %s: review_date '%s' is %d days out (max horizon: %d days); shorten recertification cycle", [
+		entry.id,
+		date_str,
+		round(horizon_days),
+		limit,
+	])
+}
+
+# 7o. Specialist Heuristic (WARN): Missing change/ticket justification on privileged entries
+warn contains msg if {
+	some entry in target_matrix.entries
+	entry.access_level in privileged_levels
+	trim_space(object.get(entry, "justification", "")) == ""
+	msg := sprintf("Entry %s: privileged access '%s' is missing a change/ticket 'justification'", [
+		entry.id,
+		entry.access_level,
+	])
+}

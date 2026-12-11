@@ -1,9 +1,9 @@
-.PHONY: help lint test test-cli demo run-demo pdf airlock all
+.PHONY: help lint test test-cli demo run-demo pdf all
 
 PDF_SRC    := $(if $(wildcard AUTHORIZATION_MATRIX_POLICY_AS_CODE.md),AUTHORIZATION_MATRIX_POLICY_AS_CODE.md,README.md)
 PDF_OUT    := AUTHORIZATION_MATRIX_POLICY_AS_CODE.pdf
 PDF_CSS    := docs/pdf-style.css
-PDF_TITLE  := Enterprise IAM Authorization Matrices with Policy as Code
+PDF_TITLE  := Automated IAM Authorization Matrix Assessment with Policy as Code
 PDF_AUTHOR := Arjan Filius
 
 help: ## Show available targets
@@ -49,8 +49,5 @@ pdf: ## Build executive A4 PDF from Markdown via pandoc + weasyprint
 		--pdf-engine=weasyprint \
 		-o $(PDF_OUT)
 	@ls -lh $(PDF_OUT)
-
-airlock: ## Sync allowlisted clean files to sibling public Git Airlock repo
-	@./scripts/airlock_sync.sh
 
 all: lint test test-cli run-demo pdf ## Run lint, OPA & CLI tests, live demo, and rebuild PDF

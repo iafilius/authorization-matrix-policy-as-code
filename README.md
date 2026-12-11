@@ -1,10 +1,10 @@
-# Enterprise IAM Authorization Matrices with Policy as Code
+# Automated IAM Authorization Matrix Assessment with Policy as Code
 
-![Enterprise IAM Policy-as-Code Vision](docs/images/hero-iam-policy-as-code.jpg)
+![Automated IAM Authorization Matrix Assessment Vision](docs/images/hero-iam-policy-as-code.jpg)
 
-**Scope:** Engineering blueprint for using Policy as Code (PaC) — specifically **Open Policy Agent (OPA / Rego)** — to **auto-verify, enrich, continuously audit (TSCM), and route approvals** for enterprise IAM authorization matrices governing access from accounts/identities to machines, servers, and infrastructure resources.
+**Scope:** Engineering blueprint for **automated assessment** of enterprise IAM authorization matrices using Policy as Code (**Open Policy Agent / Rego**) — covering upstream verification, IAM specialist heuristics, risk-based approval routing, and continuous SOLL hygiene audits.
 
-> **How to read this document:** **Part I (Sections 1–4)** is a 2-minute executive overview covering *what OPA is*, *how it sits upstream of SOLL-IST*, and *what it catches in practice*. **Part II (Sections 5–11)** provides the technical deep-dive, tool comparisons, reference architectures, and a runnable local Proof of Concept.
+> **How to read this document:** **Part I (Sections 1–4)** is a 2-minute executive overview covering *what OPA is*, *how automated matrix assessment sits upstream of SOLL-IST*, and *what it catches in practice*. **Part II (Sections 5–11)** provides the technical deep-dive, tool comparisons, reference architectures, and a runnable local Proof of Concept.
 
 ---
 
@@ -12,20 +12,20 @@
 
 ## 1. Executive Summary
 
-Automating an authorization matrix into an automated workflow solves *data entry and provisioning*, but it does not automatically solve **governance, content quality, policy compliance, or ongoing SOLL hygiene**. When an entire IAM department reviews authorization matrices manually, institutional knowledge ("more than 10 NPAs in one matrix looks wrong", "High [CIA-rating](#11-key-terms--public-references) (Confidentiality, Integrity, Availability) systems need PAM/JIT and 4-eyes") stays trapped in reviewers' heads.
+Automating an authorization matrix into an automated workflow solves *data entry and provisioning*, but it does not automatically solve **automated assessment, content quality, policy compliance, or ongoing SOLL hygiene**. When an entire IAM department assesses authorization matrices manually, institutional knowledge ("more than 10 NPAs in one matrix looks wrong", "High [CIA-rating](#11-key-terms--public-references) (Confidentiality, Integrity, Availability) systems need PAM/JIT and 4-eyes") stays trapped in reviewers' heads.
 
 > **What is OPA (in 30 Seconds)?**
 > - **Not a new IAM/IGA platform:** [Open Policy Agent (OPA)](https://www.openpolicyagent.org/) is a lightweight, CNCF-graduated open-source rule engine (a single stateless binary or library — no database, no vendor lock-in).
-> - **Simple JSON-in -> JSON-out:** You feed it a matrix snapshot or change diff as JSON; it evaluates your organization's written IAM rules (expressed in **Rego**) in milliseconds and returns structured `deny`, `warn`, `required_approvers`, or `tscm_findings` JSON.
+> - **Simple JSON-in -> JSON-out:** You feed it a matrix snapshot or change diff as JSON; it assesses your organization's written IAM rules (expressed in **Rego**) in milliseconds and returns structured `deny`, `warn`, `required_approvers`, or `tscm_findings` JSON.
 > - **Non-invasive:** It plugs cleanly *on top of* an existing automated IAM workflow without replacing it.
 
-Three architectural principles unlock Policy as Code for Enterprise IAM:
+Three architectural principles unlock automated matrix assessment with Policy as Code for Enterprise IAM:
 
-1. **Position Policy as Code Upstream of SOLL-IST (`Policy -> SOLL -> IST`):** SOLL-IST reconciliation proves that live systems (`IST`) match the approved matrix (`SOLL`), but it cannot tell whether `SOLL` itself is safe. OPA sits **upstream** to verify `SOLL` against security and IAM policies before approval and provisioning.
-2. **Separate Verification/Governance from Matrix Storage:** Keep the matrix as **structured data** (in the existing automated IAM tool, YAML/JSON, or CUE) and keep `.rego` strictly for **policy logic** — never store raw access rows as `.rego` code.
-3. **Use One Policy Engine Across Four Progressive Layers:** Combine **Schema validation**, **Static Content Analysis (heuristics & CIA-driven rules)**, **Dynamic SOLL Context Verification** (at request time), and **Periodic TSCM Sweeps** (ongoing SOLL hygiene & policy-compliance audits across all active matrices).
+1. **Position Automated Assessment Upstream of SOLL-IST (`Policy -> SOLL -> IST`):** SOLL-IST reconciliation proves that live systems (`IST`) match the approved matrix (`SOLL`), but it cannot assess whether `SOLL` itself is safe. OPA sits **upstream** to assess `SOLL` against security and IAM policies before approval and provisioning.
+2. **Separate Automated Assessment from Matrix Storage:** Keep the matrix as **structured data** (in the existing automated IAM tool, YAML/JSON, or CUE) and keep `.rego` strictly for **assessment & policy logic** — never store raw access rows as `.rego` code.
+3. **Use One Assessment Engine Across Four Progressive Layers:** Combine **Schema validation**, **Static Content Assessment (heuristics & CIA-driven rules)**, **Dynamic SOLL Context Verification** (at request time), and **Periodic TSCM Sweeps** (ongoing SOLL hygiene & policy-compliance audits across all active matrices).
 
-### Why Policy as Code? Operational & Audit Value
+### Why Automated Assessment with Policy as Code? Operational & Audit Value
 
 | Perspective | Manual IAM Matrix Reviews | Policy-as-Code Gate (OPA / Rego) |
 | :--- | :--- | :--- |
@@ -38,9 +38,9 @@ Three architectural principles unlock Policy as Code for Enterprise IAM:
 
 ---
 
-## 2. Positioning: Matrix Policy-as-Code vs. SOLL-IST Reconciliation
+## 2. Positioning: Automated Matrix Assessment vs. SOLL-IST Reconciliation
 
-A frequent point of confusion in Enterprise IAM is equating **Authorization Matrix Policy as Code** with **SOLL-IST reconciliation** (Desired State vs. Actual State). They are **not the same capability** — they solve two different halves of the governance loop:
+A frequent point of confusion in Enterprise IAM is equating **Automated Authorization Matrix Assessment (Policy as Code)** with **SOLL-IST reconciliation** (Desired State vs. Actual State). They are **not the same capability** — they solve two different halves of the governance loop:
 
 ![Closed-Loop IAM Governance: Policy -> SOLL -> IST](docs/images/policy-soll-ist-closed-loop.jpg)
 
@@ -48,7 +48,7 @@ A frequent point of confusion in Enterprise IAM is equating **Authorization Matr
 flowchart LR
   subgraph UPSTREAM["UPSTREAM: Matrix Approval & Policy Governance (Is SOLL safe & compliant?)"]
     DEPT["Security & IAM Governance Dept."] -->|"writes & maintains"| POLICY["Written Security & IAM Policies<br/>(Human-readable standards: CIA • SoD • Tiering)"]
-    POLICY -->|"codified as"| OPA["Policy as Code (OPA / Rego)<br/>Automated Gate & Periodic TSCM"]
+    POLICY -->|"Codified by PaC Specialist<br/>(4-Eyes PR)"| OPA["Policy as Code (OPA / Rego)<br/>Automated Gate & Periodic TSCM"]
     POLICY -->|"guides"| OP["IAM Operator / Maintainer<br/>Human-in-the-Loop Review"]
     OPA -.->|"WARN / Edge Case /<br/>Cannot Auto-Decide"| OP
     OWNER["(Delegated) Matrix Owner"] -->|"proposes & owns"| SOLL["Authorization Matrix (SOLL)<br/>Desired State"]
@@ -56,6 +56,7 @@ flowchart LR
     OP -->|"Evaluates"| SOLL
     OPA -.->|"Feedback (Approve/Reject) &<br/>Proactive Action Requests (Policy Change / TSCM)"| OWNER
     OP -.->|"Review Feedback /<br/>Action Request"| OWNER
+    OP -.->|"Policy Improvement Request<br/>(Allow / Deny • Manual Approval)"| DEPT
   end
 
   subgraph DOWNSTREAM["DOWNSTREAM: SOLL-IST Reconciliation (Does IST match SOLL?)"]
@@ -68,12 +69,20 @@ flowchart LR
 
 ### Roles & Ownership Across the Loop
 
-- **Security & IAM Governance Dept.** authors and maintains the **Written Security & IAM Policies** (human-readable corporate standards for CIA ratings, SoD, Tier-0 isolation, and PAM/JIT).
-- **Policy as Code (OPA / Rego)** and the **IAM Operator / Maintainer** both enforce that *same* written policy: OPA automates routine and hard-guardrail checks, and escalates `WARN` heuristics, exceptions, or edge cases it cannot auto-decide to the human operator (whose recurring decisions can later be codified back into Rego).
+- **Security & IAM Governance Dept.** authors and approves the **Written Security & IAM Policies** (human-readable corporate standards for CIA ratings, SoD, Tier-0 isolation, and PAM/JIT) and approves any Policy Improvement Requests.
+- **Policy-as-Code Specialist (IAM / Security Engineer)** translates approved written policies into tested OPA/Rego code (`opa test` + shadow-mode impact scan) via a 4-eyes PR — keeping rule engineering strictly separated from day-to-day exception handling.
+- **IAM Operator / Maintainer** evaluates `WARN` heuristics, exceptions, or edge cases that OPA cannot auto-assess (guided by the *same* written policy) and proposes Policy Improvement Requests without unilaterally modifying the Rego rules.
 - **(Delegated) Matrix Owner** (System / Application Owner) proposes, owns, and recertifies the **Authorization Matrix (`SOLL`)** — and receives **two kinds of feedback**:
   1. *Change-time feedback:* immediate approve/reject/warning responses during a matrix change or renewal.
   2. *Proactive action requests:* out-of-band remediation tasks triggered by periodic TSCM sweeps whenever corporate policies tighten over time or CMDB/AD context changes (e.g., dormant NPA, decommissioned server, or CIA upgrade), even when no matrix renewal is underway.
 - **SOLL-IST Reconciliation** runs downstream after provisioning to verify that live target systems (`IST`) match the approved `SOLL`.
+
+### Continuous Policy Learning & Improvement Loop (Both `allow` & `deny`)
+
+Whenever an **IAM Operator / Maintainer** manually evaluates a matrix that OPA could not assess automatically (or catches an edge case), that judgment feeds back into **Security & IAM Governance** via a **Policy Improvement Request** (Git PR + `opa test` + shadow-mode impact scan + **manual governance approval** — never unreviewed self-modifying rules):
+
+- **Toward `allow` / `auto_approve` (Reduce Friction):** When operators repeatedly approve a safe recurring pattern or hit a noisy `WARN`, an approved improvement request codifies that safe pattern or scoped exception so OPA auto-assesses it in milliseconds next time.
+- **Toward `deny` / `warn` (Tighten Security):** When operators manually reject a risky pattern that OPA missed (or only warned on), an approved improvement request codifies a new hard `deny` guardrail or `warn` heuristic — and the next periodic TSCM sweep automatically flags any existing `SOLL` matrices that violate it.
 
 ### Why SOLL-IST Alone Is Not Enough
 
@@ -81,7 +90,7 @@ flowchart LR
 - **The Blind Spot:** SOLL-IST blindly trusts that `SOLL` itself is safe. If a poorly scoped or non-compliant matrix (e.g., a service account with interactive `ssh_sudo`, a Tier-0 wildcard, a nested-group SoD conflict, or 25 NPAs bundled into one matrix) gets approved, **SOLL-IST will report 100% GREEN** — faithfully enforcing an insecure desired state.
 - **Authorization Matrix Policy as Code (OPA)** sits **upstream** of SOLL-IST to verify `SOLL` against security and IAM policies *before* approval and provisioning.
 
-| Dimension | Authorization Matrix Policy as Code (OPA) | SOLL-IST Reconciliation |
+| Dimension | Automated Matrix Assessment (OPA / PaC) | SOLL-IST Reconciliation |
 | :--- | :--- | :--- |
 | **Core Question** | *"Is `SOLL` itself safe, compliant, and properly approved?"* | *"Does actual reality (`IST`) match `SOLL`?"* |
 | **What It Compares** | Proposed/Existing Matrix (`SOLL`) vs. **Security/IAM Policy** | Approved Matrix (`SOLL`) vs. **Live Target State (`IST`)** |
@@ -102,7 +111,7 @@ flowchart LR
 
 ---
 
-## 3. The Four-Layer Verification & Continuous Compliance Model
+## 3. The Four-Layer Automated Assessment & Continuous Compliance Model
 
 ![Four-Layer Enterprise IAM Policy-as-Code Architecture](docs/images/four-layer-opa-architecture.jpg)
 
@@ -237,7 +246,7 @@ Running Layer 2 + Layer 3 on a daily, weekly, or monthly schedule turns OPA into
 
 ## 6. Tool Landscape Comparison
 
-### A. Tools for Auto-Verifying & Gating an Authorization Matrix
+### A. Tools for Automated Assessment & Gating of an Authorization Matrix
 
 | Tool | Paradigm | Strengths for Enterprise IAM | Tradeoffs |
 | :--- | :--- | :--- | :--- |
@@ -260,6 +269,8 @@ Running Layer 2 + Layer 3 on a daily, weekly, or monthly schedule turns OPA into
 
 ## 7. Reference Architectures
 
+![Reference Architectures: Integrating OPA Upstream of SOLL-IST](docs/images/reference-architectures-option-a-b.jpg)
+
 ### Option A: Non-Invasive Policy Gate + Periodic TSCM (Lowest Friction)
 
 ```mermaid
@@ -274,54 +285,17 @@ flowchart TD
   IST <-->|"Downstream Entitlement Drift"| SOLLIST["SOLL-IST Reconciliation"]
 ```
 
-```text
-[Existing Automated IAM Tool]        [AD / Entra / PAM / CMDB / HR]
-  (proposed SOLL / diff JSON)               (enrichment script)
-             |                                      |
-             v                                      v
-      +---------------------------------------------------+
-      |              OPA / Rego Policy Engine             |  <-- UPSTREAM:
-      |  (Guardrails + Heuristics + CIA + SOLL TSCM)      |      Validates SOLL
-      +---------------------------------------------------+
-        |                       |                       |
-        v                       v                       v
-  [Change Gate]         [Approval Routing]      [TSCM SOLL Audit]
-  deny / warn           Owner / IAM Security    Tickets per owner
-                                |
-                                | Approved SOLL
-                                v
-                      [Automated Provisioning]
-                                |
-                                v
-                   [Live Target Systems (IST)]  <-->  [SOLL-IST Reconciliation]
-                                                      (Downstream Entitlement Drift)
-```
-
 ### Option B: Git-Backed Matrix (YAML/JSON or CUE + OPA)
 
 ```mermaid
 flowchart TD
   GIT["Git: matrix/*.yaml or *.cue<br/>(Proposed SOLL)"] --> L0["Layer 0: Schema / cue vet"]
   L0 --> OPA["Layer 1-3: OPA / Rego"]
-  EXT["AD / CMDB Enrichment<br/>(context snapshot)"] --> OPA
+  EXT["AD / CMDB / HR Enrichment<br/>(context snapshot)"] --> OPA
   OPA --> PROV["Provisioning: AD/Entra, PAM, TF<br/>(Approved SOLL -> IST)"]
   OPA --> AUDIT["Auditor HTML/CSV + TSCM SOLL Audit"]
   PROV --> IST["Live Target Systems (IST)"]
   IST <-->|"Downstream Entitlement Drift"| SOLLIST["SOLL-IST Reconciliation"]
-```
-
-```text
-[Git: matrix/*.yaml or *.cue] --> [Layer 0: Schema / cue vet]
-                                              |
-                                              v
-[AD / CMDB Enrichment] ----------> [Layer 1-3: OPA / Rego]    <-- UPSTREAM (SOLL)
-                                              |
-                     +------------------------+------------------------+
-                     v                                                 v
-        [Provisioning: AD/Entra, PAM, TF]                 [Auditor HTML/CSV + TSCM]
-                     |
-                     v
-        [Live Target Systems (IST)]  <-->  [SOLL-IST Reconciliation]  <-- DOWNSTREAM (IST)
 ```
 
 ---
@@ -408,7 +382,7 @@ tscm_findings contains finding if {
 All four upstream layers are implemented as a runnable, zero-dependency Proof of Concept in this repository so they can be demonstrated live in under two minutes:
 
 - **Layer 0 Schema:** [schemas/matrix.schema.json](schemas/matrix.schema.json)
-- **Layer 1–3 Policies & 23 Unit Tests:** [policies/guardrails.rego](policies/guardrails.rego), [policies/approval.rego](policies/approval.rego), [policies/context_tscm.rego](policies/context_tscm.rego) (+ `*_test.rego`)
+- **Layer 1–3 Policies & 25 Unit Tests (100% of all 17 documented heuristics implemented):** [policies/guardrails.rego](policies/guardrails.rego), [policies/approval.rego](policies/approval.rego), [policies/context_tscm.rego](policies/context_tscm.rego) (+ `*_test.rego`)
 - **Executable 4-Layer CLI & 7 Automated Tests:** [scripts/iam_matrix_check.py](scripts/iam_matrix_check.py) (stdlib-only Python 3, CI exit codes `0`/`1`/`2`, `--save-snapshot` audit replay)
 - **Demo Fixtures & Mock AD/CMDB/HR Sources:** [examples/README.md](examples/README.md), [examples/data/](examples/data/) (including `diff_specialist_smells.json`), and [examples/mock_sources/](examples/mock_sources/)
 
@@ -416,7 +390,7 @@ All four upstream layers are implemented as a runnable, zero-dependency Proof of
 # Run the complete 4-layer live demo (Tier-0/CIA, heuristics, specialist smells, DENY/SoD, AD+CMDB+HR TSCM)
 make run-demo
 
-# Run all automated tests (lint + 23 OPA Rego unit tests + 7 CLI pipeline tests)
+# Run all automated tests (lint + 25 OPA Rego unit tests + 7 CLI pipeline tests)
 make lint && make test && make test-cli
 
 # Run the CLI directly with external AD, CMDB & HR enrichment and save an audit snapshot
@@ -446,4 +420,4 @@ python3 scripts/iam_matrix_check.py \
 
 ---
 
-*Author: **Arjan Filius** | Date: **29 November 2026***
+*Author: **Arjan Filius** | Date: **11 December 2026***

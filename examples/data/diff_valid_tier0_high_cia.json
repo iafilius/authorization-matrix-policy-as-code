@@ -15,7 +15,8 @@
         "access_level": "ssh_sudo",
         "max_session_hours": 4,
         "business_owner": "payments-platform-lead",
-        "review_date": "2027-05-01"
+        "review_date": "2027-05-01",
+        "justification": "CHG-10420: Payments DB SRE on-call PAM/JIT access"
       }
     ]
   }

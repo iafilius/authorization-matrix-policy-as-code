@@ -41,6 +41,30 @@ diff_warnings contains msg if {
 	])
 }
 
+# Diff-level velocity heuristic: bulk privilege spike (>5 privileged additions)
+diff_warnings contains msg if {
+	added_privileged := [e |
+		some e in added_or_changed
+		e.access_level in guardrails.privileged_levels
+	]
+	count(added_privileged) > 5
+	msg := sprintf("Velocity warning: bulk privilege spike — single change adds %d privileged entries (threshold: 5)", [
+		count(added_privileged),
+	])
+}
+
+# Diff-level velocity heuristic: bulk matrix expansion (>50% growth on >=4 baseline entries)
+diff_warnings contains msg if {
+	base_count := count(before_entries)
+	base_count >= 4
+	added_count := count(added_or_changed)
+	added_count * 2 > base_count
+	msg := sprintf("Velocity warning: bulk matrix expansion — %d added/modified entries exceeds 50%% of baseline (%d)", [
+		added_count,
+		base_count,
+	])
+}
+
 warnings := guardrails.warn | diff_warnings
 
 has_high_cia if {

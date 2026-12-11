@@ -1,0 +1,38 @@
+name: Policy & CLI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Open Policy Agent (OPA)
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Setup Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Rego formatting & strict lint
+        run: |
+          opa fmt --fail policies/ > /dev/null
+          opa check --strict policies/
+
+      - name: Run OPA Rego unit tests
+        run: opa test -v policies/
+
+      - name: Run 4-layer CLI pipeline tests
+        run: python3 -m unittest discover -s scripts -v
+
+      - name: Smoke-test live demo pipeline
+        run: make run-demo

@@ -51,7 +51,8 @@
         },
         "max_session_hours": { "type": "integer", "minimum": 1 },
         "business_owner": { "type": "string" },
-        "review_date": { "type": "string" }
+        "review_date": { "type": "string" },
+        "justification": { "type": "string" }
       }
     }
   }

@@ -19,14 +19,18 @@ python3 scripts/iam_matrix_check.py --matrix examples/data/diff_valid_tier0_high
 # Content heuristics warning (>10 NPAs, >10 resources, shared-* account)
 python3 scripts/iam_matrix_check.py --matrix examples/data/diff_heuristics_warn.json
 
+# IAM specialist smells (Tier-0/Tier-1 jump, >3-hop nesting, overlap, vendor, self-cert, fake JIT, silent CIA downgrade)
+python3 scripts/iam_matrix_check.py --matrix examples/data/diff_specialist_smells.json
+
 # Blocked change (exits 1: service-account SSH, wildcard, transitive SoD)
 python3 scripts/iam_matrix_check.py --matrix examples/data/diff_violations.json
 
-# Dynamic AD + CMDB enrichment & TSCM sweep (saves immutable audit snapshot)
+# Dynamic AD + CMDB + HR enrichment & TSCM sweep (saves immutable audit snapshot)
 python3 scripts/iam_matrix_check.py \
   --matrix examples/data/tscm_sweep_enriched.json \
   --ad examples/mock_sources/ad_accounts.json \
   --cmdb examples/mock_sources/cmdb_machines.json \
+  --hr examples/mock_sources/hr_owners.json \
   --save-snapshot /tmp/audit_snapshot.json \
   --strict-tscm
 ```

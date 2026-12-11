@@ -13,6 +13,7 @@ base_valid_entry := {
 	"max_session_hours": 4,
 	"business_owner": "payments-lead",
 	"review_date": "2027-05-01",
+	"justification": "CHG-1001: Payments SRE on-call PAM/JIT access",
 }
 
 test_compliant_tier0_entry_has_no_denies_or_warnings if {
@@ -294,4 +295,41 @@ test_specialist_heuristics_cross_tier_nesting_overlap_vendor_self_owner_fake_jit
 	contains(w7, "fragmented ownership")
 	some w8 in warnings
 	contains(w8, "standing-privilege creep")
+}
+
+test_named_individual_distant_review_date_and_missing_justification_warn if {
+	payload := {
+		"after": {"entries": [
+			{
+				"id": "ACC-N1",
+				"principal": "j.smith",
+				"principal_type": "human_standard",
+				"target_resource": "dev-app-01",
+				"target_tier": "non-prod",
+				"access_level": "read",
+				"business_owner": "app-lead",
+				"review_date": "2029-11-29",
+			},
+			{
+				"id": "ACC-N2",
+				"principal": "grp-ops-pam",
+				"principal_type": "pam_jit_group",
+				"target_resource": "prod-app-01",
+				"target_tier": "tier-1",
+				"access_level": "ssh_sudo",
+				"max_session_hours": 4,
+				"business_owner": "ops-lead",
+				"review_date": "2027-05-01",
+			},
+		]},
+		"context": {"evaluated_at": "2026-11-29T00:00:00Z"},
+	}
+	count(guardrails.deny) == 0 with input as payload
+	warnings := guardrails.warn with input as payload
+	some w1 in warnings
+	contains(w1, "named individual account")
+	some w2 in warnings
+	contains(w2, "max horizon: 365 days")
+	some w3 in warnings
+	contains(w3, "missing a change/ticket 'justification'")
 }

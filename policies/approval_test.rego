@@ -24,6 +24,7 @@ tier0_entry := {
 	"max_session_hours": 4,
 	"business_owner": "payments-lead",
 	"review_date": "2027-05-01",
+	"justification": "CHG-102: Payments DB PAM/JIT access",
 }
 
 test_removal_without_violations_or_warnings_is_auto_approved if {
@@ -118,4 +119,46 @@ test_silent_cia_downgrade_warns_and_escalates_to_iam_security if {
 	d.required_approvers == ["iam_security", "system_owner"]
 	some w in d.warnings
 	contains(w, "Bypass warning: CIA rating 'integrity' downgraded")
+}
+
+test_bulk_privilege_spike_and_matrix_expansion_escalate_to_iam_security if {
+	base := [e |
+		some i in numbers.range(1, 4)
+		e := {
+			"id": sprintf("ACC-B%d", [i]),
+			"principal": "grp-dev-team",
+			"principal_type": "human_standard",
+			"target_resource": sprintf("dev-app-%02d", [i]),
+			"target_tier": "non-prod",
+			"access_level": "read",
+			"business_owner": "app-lead",
+			"review_date": "2027-05-01",
+		}
+	]
+	added := [e |
+		some i in numbers.range(1, 6)
+		e := {
+			"id": sprintf("ACC-P%d", [i]),
+			"principal": "grp-ops-pam",
+			"principal_type": "pam_jit_group",
+			"target_resource": sprintf("prod-app-%02d", [i]),
+			"target_tier": "tier-1",
+			"access_level": "ssh_sudo",
+			"max_session_hours": 4,
+			"business_owner": "app-lead",
+			"review_date": "2027-05-01",
+			"justification": "CHG-500: Bulk onboarding",
+		}
+	]
+	diff := {
+		"before": {"entries": base},
+		"after": {"entries": array.concat(base, added)},
+	}
+	d := approval.decision with input as diff
+	d.status == "approval_required"
+	d.required_approvers == ["iam_security", "system_owner"]
+	some w1 in d.warnings
+	contains(w1, "bulk privilege spike")
+	some w2 in d.warnings
+	contains(w2, "bulk matrix expansion")
 }
